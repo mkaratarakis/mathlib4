@@ -5874,13 +5874,16 @@ public import Mathlib.NumberTheory.NumberField.InfinitePlace.Ramification
 public import Mathlib.NumberTheory.NumberField.InfinitePlace.TotallyRealComplex
 public import Mathlib.NumberTheory.NumberField.Monogenic.Base
 public import Mathlib.NumberTheory.NumberField.Monogenic.DedekindBase
+public import Mathlib.NumberTheory.NumberField.Monogenic.DoubleFactor
 public import Mathlib.NumberTheory.NumberField.Monogenic.DoubleRoot
 public import Mathlib.NumberTheory.NumberField.Monogenic.Exponent
+public import Mathlib.NumberTheory.NumberField.Monogenic.Families
 public import Mathlib.NumberTheory.NumberField.Monogenic.GlobalCriterion
 public import Mathlib.NumberTheory.NumberField.Monogenic.KaurKumar
 public import Mathlib.NumberTheory.NumberField.Monogenic.Localization
 public import Mathlib.NumberTheory.NumberField.Monogenic.Pure
 public import Mathlib.NumberTheory.NumberField.Monogenic.Relative
+public import Mathlib.NumberTheory.NumberField.Monogenic.RepeatedFactor
 public import Mathlib.NumberTheory.NumberField.Norm
 public import Mathlib.NumberTheory.NumberField.ProductFormula
 public import Mathlib.NumberTheory.NumberField.Units.Basic
