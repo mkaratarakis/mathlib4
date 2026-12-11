@@ -143,11 +143,11 @@ section DecidableEq
 variable [DecidableEq (K →+* ℂ)]
 
 set_option backward.privateInPublic true in
-/-- `c` is defined as the product of the maximum absolute
-  value of the entries of the inverse of the matrix `basisMatrix` and  `finrank ℚ K`. -/
+/-- `basisMatrixInvSupNorm K` is the product of the maximum absolute
+  value of the entries of the inverse of the matrix `basisMatrix` and `finrank ℚ K`. -/
 def basisMatrixInvSupNorm := (finrank ℚ K) * ‖((basisMatrix K).transpose)⁻¹‖
 
-theorem c_nonneg : 0 ≤ basisMatrixInvSupNorm K := by
+theorem basisMatrixInvSupNorm_nonneg : 0 ≤ basisMatrixInvSupNorm K := by
   rw [basisMatrixInvSupNorm]
   positivity
 
@@ -284,18 +284,20 @@ variable {A : ℝ} (habs : ∀ k l, (house ((algebraMap (𝓞 K) K) (a k l))) �
 
 variable [DecidableEq (K →+* ℂ)]
 
-/-- `c₂` is the product of the maximum of `1` and `c`, and `supOfBasis`. -/
-abbrev c₂ := max 1 (basisMatrixInvSupNorm K) * (supOfBasis K)
+/-- `basisReprBound K` is the product of the maximum of `1` and `basisMatrixInvSupNorm K`, and
+`supOfBasis K`. If `house α ≤ A`, the coordinates of `α * newBasis K r` in `newBasis K` are bounded
+by `basisReprBound K * A`. -/
+abbrev basisReprBound := max 1 (basisMatrixInvSupNorm K) * (supOfBasis K)
 
-private theorem c₂_nonneg : 0 ≤ c₂ K :=
+private theorem basisReprBound_nonneg : 0 ≤ basisReprBound K :=
   mul_nonneg (le_trans zero_le_one (le_max_left ..)) (supOfBasis_nonneg _)
 
 variable [Fintype α] (cardα : Fintype.card α = p) (Apos : 0 ≤ A)
   (hxbound : ‖x‖ ≤ (q * finrank ℚ K * ‖asiegel K a‖) ^ ((p : ℝ) / (q - p)))
 
 include habs Apos in
-private theorem asiegel_remark : ‖asiegel K a‖ ≤ c₂ K * A := by
-  have := c_nonneg K
+private theorem asiegel_remark : ‖asiegel K a‖ ≤ basisReprBound K * A := by
+  have := basisMatrixInvSupNorm_nonneg K
   rw [Matrix.norm_le_iff]
   · intro kr lu
     calc
@@ -306,7 +308,7 @@ private theorem asiegel_remark : ‖asiegel K a‖ ≤ c₂ K * A := by
         house ((algebraMap (𝓞 K) K) ((newBasis K) lu.2)) := ?_
       _ ≤ basisMatrixInvSupNorm K * A * house ((algebraMap (𝓞 K) K) ((newBasis K) lu.2)) := ?_
       _ ≤ basisMatrixInvSupNorm K * A * supOfBasis K := ?_
-      _ ≤ c₂ K * A := ?_
+      _ ≤ basisReprBound K * A := ?_
     · simp only [Int.cast_abs, ← Real.norm_eq_abs (asiegel K a kr lu)]; rfl
     · have remark := basis_repr_norm_le_const_mul_house K
       simp only [Basis.repr_reindex, Finsupp.equivMapDomain_apply, Equiv.symm_symm,
@@ -322,13 +324,13 @@ private theorem asiegel_remark : ‖asiegel K a‖ ≤ c₂ K * A := by
       exact habs kr.1 lu.1
     · gcongr
       simp only [supOfBasis, le_sup'_iff, mem_univ]; use lu.2
-    · rw [mul_right_comm, c₂]
+    · rw [mul_right_comm, basisReprBound]
       gcongr
       exacts [supOfBasis_nonneg _, le_max_right ..]
-  · exact mul_nonneg (c₂_nonneg _) Apos
+  · exact mul_nonneg (basisReprBound_nonneg _) Apos
 
-/-- `c₁ K` is the product of `finrank ℚ K` and  `c₂ K` and depends on `K`. -/
-def c₁ := finrank ℚ K * c₂ K
+/-- `c₁ K` is the product of `finrank ℚ K` and `basisReprBound K` and depends on `K`. -/
+def c₁ := finrank ℚ K * basisReprBound K
 
 /-- Siegel's constant `c₁ K` is at least `1`. -/
 theorem one_le_c₁ : 1 ≤ c₁ K :=
@@ -348,7 +350,7 @@ private theorem house_le_bound : ∀ l, house (ξ K x l).1 ≤ (c₁ K) *
        _ ≤ ∑ r, ‖x (l, r)‖ * house ((algebraMap (𝓞 K) K) ((newBasis K) r)) := ?_
        _ ≤ ∑ r, ‖x (l, r)‖ * (supOfBasis K) := ?_
        _ ≤ ∑ _r : K →+* ℂ, ((↑q * h * ‖asiegel K a‖) ^ ((p : ℝ) / (q - p))) * supOfBasis K := ?_
-       _ ≤ h * (c₂ K) * ((q * c₁ K * A) ^ ((p : ℝ) / (q - p))) := ?_
+       _ ≤ h * (basisReprBound K) * ((q * c₁ K * A) ^ ((p : ℝ) / (q - p))) := ?_
        _ ≤ c₁ K * ((c₁ K * ↑q * A) ^ ((p : ℝ) / (q - p))) := ?_
   · simp_rw [← map_mul, map_sum]; apply house_sum_le_sum_house
   · gcongr with r _; convert! house_mul_le ..
@@ -359,7 +361,7 @@ private theorem house_le_bound : ∀ l, house (ξ K x l).1 ≤ (c₁ K) *
   · gcongr with r _
     exact le_trans (norm_le_pi_norm x ⟨l, r⟩) hxbound
   · simp only [sum_const, card_univ, nsmul_eq_mul]
-    rw [Embeddings.card, mul_comm _ (supOfBasis K), c₂, c₁, ← mul_assoc,
+    rw [Embeddings.card, mul_comm _ (supOfBasis K), basisReprBound, c₁, ← mul_assoc,
       ← mul_assoc (q : ℝ), mul_assoc (q * _ : ℝ)]
     gcongr
     · exact le_mul_of_one_le_left (supOfBasis_nonneg K) (le_max_left ..)
