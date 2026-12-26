@@ -34,7 +34,7 @@ namespace Polynomial.DvdCert
 
 variable {u : Level} {R : Q(Type u)}
 
-/-! ### Arithmetic on coefficients
+/-! ## Arithmetic on coefficients
 
 Coefficients are expressions of type `R`. After every operation the result is put in the normal
 form of `ring_nf`, so that a coefficient is the literal `0` exactly when `ring` can prove it is
@@ -48,15 +48,21 @@ private def normalize (e : Q($R)) : AtomM Q($R) := do
 
 private def isZero (e : Q($R)) : Bool := e.nat? == some 0
 
-private def coeffAdd (rR : Q(CommRing $R)) (a b : Q($R)) : AtomM Q($R) := normalize q($a + $b)
+private def isOne (e : Q($R)) : Bool := e.nat? == some 1
 
-private def coeffSub (rR : Q(CommRing $R)) (a b : Q($R)) : AtomM Q($R) := normalize q($a - $b)
+private def coeffAdd (rR : Q(CommRing $R)) (a b : Q($R)) : AtomM Q($R) :=
+  if isZero a then return b else if isZero b then return a else normalize q($a + $b)
 
-private def coeffMul (rR : Q(CommRing $R)) (a b : Q($R)) : AtomM Q($R) := normalize q($a * $b)
+private def coeffSub (rR : Q(CommRing $R)) (a b : Q($R)) : AtomM Q($R) :=
+  if isZero b then return a else normalize q($a - $b)
+
+private def coeffMul (rR : Q(CommRing $R)) (a b : Q($R)) : AtomM Q($R) :=
+  if isZero a || isOne b then return a else if isZero b || isOne a then return b
+  else normalize q($a * $b)
 
 private def coeffNeg (rR : Q(CommRing $R)) (a : Q($R)) : AtomM Q($R) := normalize q(-$a)
 
-/-! ### Arithmetic on polynomials
+/-! ## Arithmetic on polynomials
 
 A polynomial is stored as the array `#[a₀, a₁, ..., aₙ]` of its coefficients, where `aᵢ` is the
 coefficient of `X ^ i`. Coefficients that are zero are stored too, so the entry at index `i` is
@@ -180,15 +186,16 @@ exponents. The coefficients `a` can be any terms of `R`: they are treated like `
 The tactic divides `q` by `p` and then checks `q = p * Q` (or `C (d ^ k) * q = p * Q`, see below)
 with `polynomial`, where `Q` is the quotient it found. It fails if the goal does not have this form,
 if `p` is zero, or if the division leaves a nonzero remainder; in the last case the error shows the
-remainder.
+remainder. The remainder counts as zero only if `ring` can prove it, so a remainder `2` is an error
+even over `ZMod 2`.
 
 If the leading coefficient `d` of `p` is not `1`, the tactic multiplies `q` by `d ^ k` to avoid
-dividing coefficients, and then needs `d` to be a unit. It tries to prove this from a hypothesis
-`IsUnit d` or `d ≠ 0`, from `d = -1`, or with `norm_num`. If this fails, the goal `IsUnit d`, or
-`d ≠ 0` when `R` is a field, is left to the user. So `2 * X - 2 ∣ 2 * X ^ 2 - 2` over `ℤ` cannot be
-proved this way, since `2` is not a unit.
+dividing coefficients, and then needs `d` to be a unit. It tries to prove this with `grind`, which
+can use hypotheses such as `IsUnit d` or `d ≠ 0`, and with `norm_num`. If this fails, the goal
+`IsUnit d`, or `d ≠ 0` when `R` is a field, is left to the user. So `2 * X - 2 ∣ 2 * X ^ 2 - 2` over
+`ℤ` cannot be proved this way, since `2` is not a unit.
 
-```lean
+```
 example : (X - 1 : ℤ[X]) ∣ X ^ 2 - 1 := by poly_dvd_cert
 example (a : ℚ) (ha : a ≠ 0) : (C a * X - C a) ∣ X ^ 2 - 1 := by poly_dvd_cert
 ```
@@ -211,7 +218,7 @@ elab (name := polyDvdCert) "poly_dvd_cert" : tactic => withMainContext do
     return (pc, qc, quot, rem)
   let d := pc[pc.size - 1]!
   let k := qc.size - (pc.size - 1)
-  let scaled := k ≠ 0 && d.nat? != some 1
+  let scaled := k ≠ 0 && !isOne (R := R) d
   unless rem.isEmpty do
     if scaled then
       throwError "poly_dvd_cert failed: dividing {d} ^ {k} * ({q}) by {p} leaves the \
@@ -252,8 +259,9 @@ elab (name := polyDvdCert) "poly_dvd_cert" : tactic => withMainContext do
       first
         | assumption
         | exact isUnit_one.neg
+        | grind
         | (rw [isUnit_iff_ne_zero]
-           first | assumption | (norm_num; done) | skip)
+           first | grind | (norm_num; done) | skip)
         | skip)))
   setGoals ((← getGoals) ++ rest)
 

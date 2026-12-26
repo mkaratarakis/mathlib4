@@ -52,11 +52,23 @@ example : (X - algebraMap ℚ ℚ[X] 1) ∣ X ^ 2 - 1 := by poly_dvd_cert
 example {K : Type*} [Field K] (u : K) (hu : u ≠ 0) : (C u * X - C u : K[X]) ∣ X ^ 2 - 1 := by
   poly_dvd_cert
 
--- Otherwise the side goal is left to the user
-example (u : ℚ) (hu : 0 < u) : (C u * X - C u : ℚ[X]) ∣ X ^ 2 - 1 := by
+-- The hypothesis does not have to match the leading coefficient exactly
+example (u : ℚ) (hu : 0 < u) : (C u * X - C u : ℚ[X]) ∣ X ^ 2 - 1 := by poly_dvd_cert
+example (a : ℚ) (ha : 2 * a ≠ 0) : (C (2 * a) * X - C (2 * a) : ℚ[X]) ∣ X ^ 2 - 1 := by
   poly_dvd_cert
-  guard_target = u ≠ 0
-  exact hu.ne'
+example {K : Type*} [Field K] (a b : K) (ha : a ≠ 0) (hb : b ≠ 0) :
+    (C (a * b) * X - C (a * b) : K[X]) ∣ X ^ 2 - 1 := by
+  poly_dvd_cert
+
+-- Otherwise the side goal is left to the user
+/--
+error: unsolved goals
+case refine_1
+u : ℚ
+⊢ u ≠ 0
+-/
+#guard_msgs in
+example (u : ℚ) : (C u * X - C u : ℚ[X]) ∣ X ^ 2 - 1 := by poly_dvd_cert
 
 -- A non-monic divisor over `ℤ` whose leading coefficient is `-1`
 example : (1 - X : ℤ[X]) ∣ X ^ 2 - 1 := by poly_dvd_cert
