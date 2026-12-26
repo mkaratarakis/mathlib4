@@ -7,19 +7,21 @@ module
 
 public import Mathlib.Combinatorics.Quiver.ConnectedComponent
 public import Mathlib.NumberTheory.FrobeniusNumber
+public import Mathlib.Order.Filter.AtTopBot.Basic
 
 import Mathlib.Data.ZMod.Basic
 
 /-!
 # Quiver periodicity and aperiodicity
 
-The *period* of a vertex `i` of a quiver is the greatest common divisor of the lengths of the
+The _period_ of a vertex `i` of a quiver is the greatest common divisor of the lengths of the
 cycles at `i`. In a strongly connected quiver the period does not depend on the vertex, and is
-called the *index of imprimitivity*; a quiver is *aperiodic* when it equals `1`.
+called the _index of imprimitivity_; a quiver is _aperiodic_ when it equals `1`.
 
 ## Main definitions
 
-* `Quiver.cycleLengths i`: the lengths of the cycles at `i`, including the trivial one.
+* `Quiver.cycleLengths i`: the additive submonoid of `ℕ` of the lengths of the cycles at `i`,
+  including the trivial one.
 * `Quiver.period i`: the period of `i`, i.e. the gcd of `Quiver.cycleLengths i`.
 * `Quiver.imprimitivityIndex V`: the common period of the vertices of a strongly connected
   quiver.
@@ -31,8 +33,8 @@ called the *index of imprimitivity*; a quiver is *aperiodic* when it equals `1`.
 
 * `Quiver.period_dvd_of_mem_cycleLengths` and `Quiver.dvd_period`: `period i` is the greatest
   common divisor of the cycle lengths at `i`.
-* `Quiver.exists_forall_ge_mem_cycleLengths`: aperiodicity is cofinite, i.e. if `period i = 1`
-  then every sufficiently large natural number is a cycle length at `i`.
+* `Quiver.eventually_mem_cycleLengths`: `period i = 1` if and only if every sufficiently large
+  natural number is a cycle length at `i`.
 * `Quiver.period_eq_of_isSStronglyConnected`: in a strongly connected quiver all vertices have
   the same period.
 * `Quiver.exists_isCyclicPartition`: a strongly connected quiver admits a cyclic partition into
@@ -44,53 +46,43 @@ quiver, aperiodic, primitive matrix, Perron–Frobenius theorem
 
 ## References
 
-* [E. Seneta, *Non-negative Matrices and Markov Chains*][seneta2006]
+* {cite "seneta2006"}[E. Seneta, _Non-negative Matrices and Markov Chains_]
 -/
 
 @[expose] public section
 
+open Filter
+
 namespace Quiver
 
-variable {V : Type*} [Quiver V] {i j : V} {a b k m n : ℕ}
+variable {V : Type*} [Quiver V] {i j : V} {a k m n : ℕ}
 
-/-! ### Cycle lengths -/
+/-! ## Cycle lengths -/
 
-/-- The lengths of the cycles at a vertex `i`, including the trivial cycle of length `0`. -/
-def cycleLengths (i : V) : Set ℕ := {k | ∃ p : Path i i, p.length = k}
+/-- The lengths of the cycles at a vertex `i`, including the trivial cycle of length `0`. They form
+an additive submonoid of `ℕ`, since cycles at `i` can be concatenated. -/
+def cycleLengths (i : V) : AddSubmonoid ℕ where
+  carrier := {k | ∃ p : Path i i, p.length = k}
+  zero_mem' := ⟨.nil, rfl⟩
+  add_mem' := by
+    rintro _ _ ⟨p, rfl⟩ ⟨q, rfl⟩
+    exact ⟨p.comp q, by simp⟩
 
 lemma mem_cycleLengths_iff : k ∈ cycleLengths i ↔ ∃ p : Path i i, p.length = k := Iff.rfl
 
-@[simp] lemma zero_mem_cycleLengths : 0 ∈ cycleLengths i := ⟨.nil, rfl⟩
+lemma mul_mem_cycleLengths_of_left (ha : a ∈ cycleLengths i) (m : ℕ) : a * m ∈ cycleLengths i := by
+  simpa [mul_comm] using nsmul_mem ha m
 
-/-- Cycle lengths at a vertex are closed under addition: concatenate the two cycles. -/
-lemma add_mem_cycleLengths (ha : a ∈ cycleLengths i) (hb : b ∈ cycleLengths i) :
-    a + b ∈ cycleLengths i := by
-  obtain ⟨p, rfl⟩ := ha
-  obtain ⟨q, rfl⟩ := hb
-  exact ⟨p.comp q, by simp [Path.length_comp]⟩
-
-lemma const_mul_mem_cycleLengths (ha : a ∈ cycleLengths i) (m : ℕ) : m * a ∈ cycleLengths i := by
-  induction m with
-  | zero => simp
-  | succ k ih => simpa [Nat.succ_mul] using add_mem_cycleLengths ih ha
-
-lemma mul_const_mem_cycleLengths (ha : a ∈ cycleLengths i) (m : ℕ) : a * m ∈ cycleLengths i :=
-  Nat.mul_comm m a ▸ const_mul_mem_cycleLengths ha m
-
-/-- The cycle lengths at `i` are closed under taking the additive closure. -/
-lemma mem_cycleLengths_of_mem_closure (hn : n ∈ AddSubmonoid.closure (cycleLengths i)) :
-    n ∈ cycleLengths i := by
-  induction hn using AddSubmonoid.closure_induction with
-  | mem x hx => exact hx
-  | zero => exact zero_mem_cycleLengths
-  | add a b _ _ ha hb => exact add_mem_cycleLengths ha hb
+lemma mul_mem_cycleLengths_of_right (ha : a ∈ cycleLengths i) (m : ℕ) :
+    m * a ∈ cycleLengths i := by
+  simpa using nsmul_mem ha m
 
 /-- A cycle obtained by composing `p` with a path `s` back to the base point. -/
 lemma length_comp_mem_cycleLengths {v : V} (p : Path i v) (s : Path v i) :
     (p.comp s).length ∈ cycleLengths i :=
   ⟨p.comp s, rfl⟩
 
-/-! ### The period of a vertex -/
+/-! ## The period of a vertex -/
 
 /-- The period of a vertex `i`: the greatest common divisor of the lengths of the cycles at `i`.
 
@@ -106,15 +98,15 @@ lengths. -/
 lemma dvd_period_iff : m ∣ period i ↔ ∀ k ∈ cycleLengths i, m ∣ k := Nat.dvd_setGcd_iff
 
 /-- Universal property: every common divisor of the cycle lengths divides the period. This is what
-makes `period` the *greatest* common divisor. -/
+makes `period` the _greatest_ common divisor. -/
 lemma dvd_period (hm : ∀ k ∈ cycleLengths i, m ∣ k) : m ∣ period i := dvd_period_iff.2 hm
 
-@[simp] lemma period_eq_zero : period i = 0 ↔ cycleLengths i = {0} := by
-  rw [period, Nat.setGcd_eq_zero_iff]
-  exact ⟨fun h ↦ h.antisymm (Set.singleton_subset_iff.2 zero_mem_cycleLengths), Eq.subset⟩
+@[simp] lemma period_eq_zero : period i = 0 ↔ cycleLengths i = ⊥ := by
+  rw [period, Nat.setGcd_eq_zero_iff, AddSubmonoid.eq_bot_iff_forall]
+  rfl
 
 @[simp] lemma period_pos : 0 < period i ↔ ∃ k ∈ cycleLengths i, k ≠ 0 := by
-  simp [Nat.pos_iff_ne_zero, Set.eq_singleton_iff_unique_mem]
+  simp [Nat.pos_iff_ne_zero, AddSubmonoid.eq_bot_iff_forall]
 
 /-- Every common divisor of the cycle lengths is at most the period, provided a nontrivial cycle
 exists. -/
@@ -122,16 +114,18 @@ lemma le_period (hm : ∀ k ∈ cycleLengths i, m ∣ k) (h : ∃ k ∈ cycleLen
     m ≤ period i :=
   Nat.le_of_dvd (period_pos.2 h) (dvd_period hm)
 
-/-! ### Aperiodicity is cofinite -/
+/-! ## Aperiodicity is cofinite -/
 
-/-- **Aperiodicity is cofinite**: if the period at `i` is `1`, then every sufficiently large
-natural number is the length of a cycle at `i`. -/
-theorem exists_forall_ge_mem_cycleLengths (h : period i = 1) :
-    ∃ N, ∀ n, N ≤ n → n ∈ cycleLengths i := by
-  obtain ⟨N, hN⟩ := Nat.exists_mem_closure_of_ge (cycleLengths i)
-  exact ⟨N, fun n hn ↦ mem_cycleLengths_of_mem_closure (hN n hn (h ▸ one_dvd n : period i ∣ n))⟩
+theorem eventually_mem_cycleLengths : (∀ᶠ n in atTop, n ∈ cycleLengths i) ↔ period i = 1 := by
+  refine ⟨fun h ↦ ?_, fun h ↦ ?_⟩
+  · obtain ⟨n, hn, hn'⟩ := (h.and ((tendsto_add_atTop_nat 1).eventually h)).exists
+    exact Nat.dvd_one.1 <| (Nat.dvd_add_right (period_dvd_of_mem_cycleLengths hn)).1
+      (period_dvd_of_mem_cycleLengths hn')
+  · obtain ⟨N, hN⟩ := Nat.exists_mem_closure_of_ge (cycleLengths i : Set ℕ)
+    rw [AddSubmonoid.closure_eq] at hN
+    exact eventually_atTop.2 ⟨N, fun n hn ↦ hN n hn (h ▸ one_dvd n : period i ∣ n)⟩
 
-/-! ### Strongly connected quivers -/
+/-! ## Strongly connected quivers -/
 
 /-- Half of `period_eq_of_isSStronglyConnected`: a round trip `i ⟶ j ⟶ i` transports every cycle
 at `j` to a cycle at `i`, so `period i` divides every cycle length at `j`. -/
@@ -174,7 +168,7 @@ lemma imprimitivityIndex_dvd [Nonempty V] (hsc : IsSStronglyConnected V)
   rw [imprimitivityIndex, period_eq_of_isSStronglyConnected hsc _ i]
   exact period_dvd_of_mem_cycleLengths hk
 
-/-! ### Cyclic partitions -/
+/-! ## Cyclic partitions -/
 
 /-- A cyclic partition of the vertices into `h` classes: every edge goes from one class to the
 next one cyclically. -/
