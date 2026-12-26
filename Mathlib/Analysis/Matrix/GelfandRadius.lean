@@ -40,6 +40,14 @@ theorem gelfandRadius_mul_comm (A : Matrix m n R) (B : Matrix n m R) :
     gelfandRadius (A * B) = gelfandRadius (B * A) :=
   le_antisymm (gelfandRadius_mul_comm_le A B) (gelfandRadius_mul_comm_le B A)
 
+@[simp]
+theorem gelfandRadius_transpose (A : Matrix m m R) : gelfandRadius Aᵀ = gelfandRadius A := by
+  have h (B : Matrix m m R) : gelfandRadius Bᵀ ≤ gelfandRadius B :=
+    gelfandRadius_le_of_norm_pow_le (Fintype.card m) fun k ↦ by
+      rw [← transpose_pow]
+      exact linfty_opNorm_transpose_le _
+  exact (h A).antisymm (h Aᵀ)
+
 theorem gelfandRadius_blockDiagonal (M : n → Matrix m m R) :
     gelfandRadius (Matrix.blockDiagonal M) = ⨆ i, gelfandRadius (M i) := by
   have h : Isometry (Matrix.blockDiagonalRingHom m n R) := linfty_opNorm_isometry_blockDiagonal

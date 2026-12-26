@@ -5,8 +5,7 @@ Authors: Matteo Cipollina, Michail Karatarakis
 -/
 module
 
-public import Mathlib.Analysis.Matrix.Normed
-public import Mathlib.Analysis.Normed.Algebra.GelfandRadius
+public import Mathlib.Analysis.Matrix.GelfandRadius
 public import Mathlib.Analysis.Normed.Algebra.Spectrum
 public import Mathlib.LinearAlgebra.Matrix.Stochastic
 
@@ -54,8 +53,9 @@ theorem norm_mulVec_le_of_mem_rowStochastic (hA : A ∈ rowStochastic 𝕜 n) (v
 
 theorem spectralRadius_le_one_of_mem_rowStochastic (hA : A ∈ rowStochastic 𝕜 n) :
     spectralRadius 𝕜 A ≤ 1 :=
-  (spectralRadius_le_nnnorm A).trans <|
-    mod_cast linfty_opNorm_le_one_of_mem_rowStochastic hA
+  (spectralRadius_le_eNorm 𝕜 A).trans <| by
+    rw [eNorm_eq_nnNorm]
+    exact_mod_cast linfty_opNorm_le_one_of_mem_rowStochastic hA
 
 theorem spectralRadius_le_one_of_mem_colStochastic (hA : A ∈ colStochastic 𝕜 n) :
     spectralRadius 𝕜 A ≤ 1 := by
@@ -69,15 +69,7 @@ theorem gelfandRadius_le_one_of_mem_rowStochastic (hA : A ∈ rowStochastic 𝕜
 
 theorem gelfandRadius_le_one_of_mem_colStochastic (hA : A ∈ colStochastic 𝕜 n) :
     gelfandRadius A ≤ 1 := by
-  refine gelfandRadius_le_of_bound (C := Fintype.card n) zero_le_one fun k ↦ ?_
-  have hk := pow_mem hA k
-  have hle (i j : n) : ‖(A ^ k) i j‖ ≤ 1 := by
-    have : (A ^ k) i j ≤ 1 := le_one_of_mem_colStochastic hk
-    rw [← RCLike.norm_of_nonneg' (nonneg_of_mem_colStochastic hk)] at this
-    exact_mod_cast this
-  rw [one_pow, mul_one, linfty_opNorm_def, ← NNReal.coe_natCast, NNReal.coe_le_coe]
-  refine Finset.sup_le fun i _ ↦ ?_
-  simpa using Finset.sum_le_card_nsmul Finset.univ (fun j ↦ ‖(A ^ k) i j‖₊) 1
-    fun j _ ↦ mod_cast hle i j
+  simpa using gelfandRadius_le_one_of_mem_rowStochastic
+    (transpose_mem_rowStochastic_iff_mem_colStochastic.2 hA)
 
 end Matrix
