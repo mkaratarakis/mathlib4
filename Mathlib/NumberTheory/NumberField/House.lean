@@ -199,7 +199,7 @@ their supremum, are at least `1`. -/
 theorem one_le_supOfBasis : 1 ≤ supOfBasis K := by
   obtain ⟨r⟩ : Nonempty (K →+* ℂ) := inferInstance
   refine le_trans ?_ (Finset.le_sup' _ (mem_univ r))
-  exact one_le_house_of_isIntegral (newBasis K r).2 (by simpa using (newBasis K).ne_zero r)
+  exact one_le_house_of_isIntegral (newBasis K r).property (by simpa using (newBasis K).ne_zero r)
 
 variable {α : Type*} {β : Type*} (a : Matrix α β (𝓞 K))
 
@@ -291,10 +291,11 @@ variable {A : ℝ} (habs : ∀ k l, (house ((algebraMap (𝓞 K) K) (a k l))) �
 
 variable [DecidableEq (K →+* ℂ)]
 
-/-- `siegelCoeffConst` is the product of the maximum of `1` and `c`, and `supOfBasis`. -/
+/-- `siegelCoeffConst` is the product of the maximum of `1` and `basisMatrixInvSupNorm K`,
+and `supOfBasis`. -/
 abbrev siegelCoeffConst := max 1 (basisMatrixInvSupNorm K) * (supOfBasis K)
 
-private theorem siegelCoeffConst_nonneg : 0 ≤ siegelCoeffConst K :=
+theorem siegelCoeffConst_nonneg : 0 ≤ siegelCoeffConst K :=
   mul_nonneg (le_trans zero_le_one (le_max_left ..)) (supOfBasis_nonneg _)
 
 variable [Fintype α] (cardα : Fintype.card α = p) (Apos : 0 ≤ A)
