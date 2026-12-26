@@ -28,6 +28,13 @@ example {R : Type*} [CommRing R] (a : R) : (X - C a : R[X]) ∣ X ^ 2 - C (a ^ 2
 -- Coefficients are compared as `ring` (and `norm_num`) would, so `2 / 2 = 1` in `ℤ`
 example : (X - C (2 / 2) : ℤ[X]) ∣ X ^ 2 - 1 := by poly_dvd_cert
 
+-- Fractions as coefficients
+example : (X - C (1 / 2) : ℚ[X]) ∣ X ^ 2 - C (1 / 4) := by poly_dvd_cert
+example : (C (1 / 2) * X - 1 : ℚ[X]) ∣ X ^ 2 - 4 := by poly_dvd_cert
+example : (C (1 / 2) * X - C (1 / 3) : ℚ[X]) ∣ C (1 / 4) * X ^ 2 - C (1 / 9) := by poly_dvd_cert
+example {K : Type*} [Field K] (a b : K) : (X - C (a / b) : K[X]) ∣ X ^ 2 - C (a ^ 2 / b ^ 2) := by
+  poly_dvd_cert
+
 -- Symbolic coefficients
 example {K : Type*} [Field K] (a b : K) : (X - C a : K[X]) ∣ (X - C a) * (X - C b) := by
   poly_dvd_cert

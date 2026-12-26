@@ -7,6 +7,7 @@ module
 
 public import Mathlib.Algebra.Polynomial.AlgebraMap
 public import Mathlib.Tactic.NormNum
+public import Mathlib.Tactic.Polynomial.Basic
 public import Mathlib.Tactic.Ring.RingNF
 
 /-!
@@ -20,9 +21,9 @@ leading coefficient `d` of `p`, so that no coefficient ever has to be divided. A
 `k = deg q - deg p + 1` steps this gives `d ^ k * q = p * Q + r` with `deg r < deg p`.
 
 If `r` is not zero, the tactic fails and reports `r`. Otherwise it proves `C (d ^ k) * q = p * Q`
-with `ring1` and concludes `p ∣ q`, using that `C (d ^ k)` is a unit when `d` is. When `d = 1` the
-factor `C (d ^ k)` is left out. The computation of `Q` does not appear in the proof term: only the
-final identity is checked by `ring1`.
+with `polynomial` and concludes `p ∣ q`, using that `C (d ^ k)` is a unit when `d` is. When `d = 1`
+the factor `C (d ^ k)` is left out. The computation of `Q` does not appear in the proof term: only
+the final identity is checked by `polynomial`.
 -/
 
 public meta section
@@ -177,14 +178,15 @@ numerals, casts of natural numbers and integers, `+`, `-`, `*`, negation and pow
 exponents. The coefficients `a` can be any terms of `R`: they are treated like `ring` treats them.
 
 The tactic divides `q` by `p` and then checks `q = p * Q` (or `C (d ^ k) * q = p * Q`, see below)
-with `ring1`, where `Q` is the quotient it found. It fails if the goal does not have this form, if
-`p` is zero, or if the division leaves a nonzero remainder; in the last case the error shows the
+with `polynomial`, where `Q` is the quotient it found. It fails if the goal does not have this form,
+if `p` is zero, or if the division leaves a nonzero remainder; in the last case the error shows the
 remainder.
 
 If the leading coefficient `d` of `p` is not `1`, the tactic multiplies `q` by `d ^ k` to avoid
 dividing coefficients, and then needs `d` to be a unit. It tries to prove this from a hypothesis
 `IsUnit d` or `d ≠ 0`, from `d = -1`, or with `norm_num`. If this fails, the goal `IsUnit d`, or
-`d ≠ 0` when `R` is a field, is left to the user.
+`d ≠ 0` when `R` is a field, is left to the user. So `2 * X - 2 ∣ 2 * X ^ 2 - 2` over `ℤ` cannot be
+proved this way, since `2` is not a unit.
 
 ```lean
 example : (X - 1 : ℤ[X]) ∣ X ^ 2 - 1 := by poly_dvd_cert
@@ -234,17 +236,12 @@ elab (name := polyDvdCert) "poly_dvd_cert" : tactic => withMainContext do
   let isEq (g : MVarId) : MetaM Bool := return (← instantiateMVars (← g.getType)).isAppOf ``Eq
   let certGoals ← newGoals.filterM fun g => isEq g
   let unitGoals ← newGoals.filterM fun g => return !(← isEq g)
-  -- Check the identity with `ring1`. It treats `C a` as an atom, so first write `monomial` and
-  -- `algebraMap` in terms of `C`, push `C` inside the coefficients and evaluate numerals.
   setGoals certGoals
   try
-    withoutRecover <| evalTactic (← `(tactic|
-      ((try norm_num only [map_add, map_sub, map_neg, map_mul, map_pow, map_one, map_zero,
-          map_ofNat, map_natCast, map_intCast, Polynomial.algebraMap_eq,
-          ← Polynomial.C_mul_X_pow_eq_monomial]) <;> ring1)))
+    withoutRecover <| evalTactic (← `(tactic| polynomial))
   catch e =>
     throwError "poly_dvd_cert failed to check the quotient{indentExpr (ofCoeffs rR quot)}\n\
-      with `ring1`: {e.toMessageData}"
+      with `polynomial`: {e.toMessageData}"
   -- Reduce `IsUnit (C (d ^ k))` to `IsUnit d` and try to prove it. Whatever is left goes back
   -- to the user.
   setGoals unitGoals
