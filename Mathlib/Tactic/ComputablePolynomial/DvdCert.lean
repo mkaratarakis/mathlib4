@@ -17,13 +17,12 @@ public import Mathlib.Tactic.Ring.RingNF
 
 It reads `p` and `q` as lists of coefficients and computes a quotient `Q` by pseudo-division. This
 is long division of polynomials, except that before each step the dividend is multiplied by the
-leading coefficient `d` of `p`, so that no coefficient ever has to be divided. After
+leading coefficient `d` of `p`, so that no coefficient has to be divided. After
 `k = deg q - deg p + 1` steps this gives `d ^ k * q = p * Q + r` with `deg r < deg p`.
 
 If `r` is not zero, the tactic fails and reports `r`. Otherwise it proves `C (d ^ k) * q = p * Q`
 with `polynomial` and concludes `p ∣ q`, using that `C (d ^ k)` is a unit when `d` is. When `d = 1`
-the factor `C (d ^ k)` is left out. The computation of `Q` does not appear in the proof term: only
-the final identity is checked by `polynomial`.
+the factor `C (d ^ k)` is left out.
 -/
 
 public meta section
@@ -36,9 +35,8 @@ variable {u : Level} {R : Q(Type u)}
 
 /-! ## Arithmetic on coefficients
 
-Coefficients are expressions of type `R`. After every operation the result is put in the normal
-form of `ring_nf`, so that a coefficient is the literal `0` exactly when `ring` can prove it is
-zero. Numerals are evaluated with `norm_num` along the way. -/
+Coefficients are expressions of type `R` in `ring_nf` normal form. So a coefficient is the literal
+`0` exactly when `ring` can prove it is zero. -/
 
 /-- Put a coefficient in `ring_nf` normal form. -/
 private def normalize (e : Q($R)) : AtomM Q($R) := do
@@ -64,9 +62,8 @@ private def coeffNeg (rR : Q(CommRing $R)) (a : Q($R)) : AtomM Q($R) := normaliz
 
 /-! ## Arithmetic on polynomials
 
-A polynomial is stored as the array `#[a₀, a₁, ..., aₙ]` of its coefficients, where `aᵢ` is the
-coefficient of `X ^ i`. Coefficients that are zero are stored too, so the entry at index `i` is
-always the coefficient of `X ^ i`. The array may end with zeros; `trimZeros` removes them. -/
+A polynomial is stored as the array `#[a₀, a₁, ..., aₙ]`, where `aᵢ` is the coefficient of `X ^ i`.
+Zero coefficients are stored too. The array may end with zeros, which `trimZeros` removes. -/
 
 /-- Combine two coefficient arrays entry by entry, treating missing entries as `0`. -/
 private def zipWithZero (rR : Q(CommRing $R)) (op : Q($R) → Q($R) → AtomM Q($R))
@@ -151,9 +148,9 @@ private def pseudoDivide (rR : Q(CommRing $R)) (p q : Array Q($R)) :
   let k := q.size - degP
   let mut quot : Array Q($R) := #[]
   let mut rem := q
-  -- Each step keeps `d ^ i * q = p * quot + rem` and kills the coefficient of `X ^ (deg q - i)`
-  -- in `rem`: if `c` is that coefficient, replace `quot` by `d * quot + c * X ^ s` and `rem` by
-  -- `d * rem - c * X ^ s * p`, where `s = deg q - i - deg p`.
+  -- Before step `i` we have `d ^ i * q = p * quot + rem`. Let `c` be the coefficient of
+  -- `X ^ (deg q - i)` in `rem` and `s = deg q - i - deg p`. Replacing `quot` by
+  -- `d * quot + c * X ^ s` and `rem` by `d * rem - c * X ^ s * p` makes that coefficient zero.
   for i in [0:k] do
     let s := q.size - 1 - i - degP
     let c := rem.getD (s + degP) q(0)
@@ -181,22 +178,24 @@ private def ofCoeffs (rR : Q(CommRing $R)) (a : Array Q($R)) : Q(Polynomial $R) 
 
 The polynomials `p` and `q` must be built from `X`, `C a`, `algebraMap R R[X] a`, `monomial n a`,
 numerals, casts of natural numbers and integers, `+`, `-`, `*`, negation and powers with numeral
-exponents. The coefficients `a` can be any terms of `R`: they are treated like `ring` treats them.
+exponents. The coefficients `a` can be any terms of `R`.
 
-The tactic divides `q` by `p` and then checks `q = p * Q` (or `C (d ^ k) * q = p * Q`, see below)
-with `polynomial`, where `Q` is the quotient it found. It fails if the goal does not have this form,
-if `p` is zero, or if the division leaves a nonzero remainder; in the last case the error shows the
-remainder. The remainder counts as zero only if `ring` can prove it, so a remainder `2` is an error
-even over `ZMod 2`.
+The tactic divides `q` by `p` and checks the quotient with `polynomial`. It fails if the goal does
+not have this form, if `p` is zero, or if there is a remainder, which the error then shows. A
+remainder counts as zero only if `ring` can prove it, so `2` is a nonzero remainder over `ZMod 2`.
 
-If the leading coefficient `d` of `p` is not `1`, the tactic multiplies `q` by `d ^ k` to avoid
-dividing coefficients, and then needs `d` to be a unit. It tries to prove this with `grind`, which
-can use hypotheses such as `IsUnit d` or `d ≠ 0`, and with `norm_num`. If this fails, the goal
-`IsUnit d`, or `d ≠ 0` when `R` is a field, is left to the user. So `2 * X - 2 ∣ 2 * X ^ 2 - 2` over
-`ℤ` cannot be proved this way, since `2` is not a unit.
+If the leading coefficient `d` of `p` is not `1`, it has to be a unit. The tactic tries to prove
+this with `grind`, which can use hypotheses such as `IsUnit d` or `d ≠ 0`, and with `norm_num`. If
+this fails, the goal `IsUnit d` is left to the user, or `d ≠ 0` if `R` is a field. For example,
+`2 * X - 2 ∣ 2 * X ^ 2 - 2` over `ℤ` leaves the goal `IsUnit 2`, which is false.
+
+Examples:
 
 ```
 example : (X - 1 : ℤ[X]) ∣ X ^ 2 - 1 := by poly_dvd_cert
+```
+
+```
 example (a : ℚ) (ha : a ≠ 0) : (C a * X - C a) ∣ X ^ 2 - 1 := by poly_dvd_cert
 ```
 -/
@@ -249,7 +248,7 @@ elab (name := polyDvdCert) "poly_dvd_cert" : tactic => withMainContext do
   catch e =>
     throwError "poly_dvd_cert failed to check the quotient{indentExpr (ofCoeffs rR quot)}\n\
       with `polynomial`: {e.toMessageData}"
-  -- Reduce `IsUnit (C (d ^ k))` to `IsUnit d` and try to prove it. Whatever is left goes back
+  -- Reduce `IsUnit (C (d ^ k))` to `IsUnit d` and try to prove it. If that fails, it is left
   -- to the user.
   setGoals unitGoals
   for _ in unitGoals do
